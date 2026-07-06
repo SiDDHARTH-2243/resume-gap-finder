@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Resume Gap Finder</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <h1>Resume Gap Finder</h1>
+  <p class="subtitle">Paste your resume and a job description to find the missing keywords.</p>
+
+  <form method="POST" enctype="multipart/form-data">
+    <div class="columns">
+
+      <!-- RESUME SIDE -->
+      <div class="column">
+        <label>Your Resume</label>
+        <div class="dropzone" id="resumeZone">
+          <textarea name="resume" id="resume" placeholder="Paste your resume here..."></textarea>
+          <div class="dropzone-footer">
+            <span class="drop-hint">📄 Drag &amp; drop a PDF or image here, or</span>
+            <label class="file-btn">
+              Choose File
+              <input type="file" name="resume_file" id="resumeFile" accept="application/pdf,image/*">
+            </label>
+          </div>
+          <!-- Confirmation card appears here after a file is chosen -->
+          <div class="file-card" id="resumeCard" style="display:none;">
+            <img class="file-thumb" id="resumeThumb" alt="preview">
+            <span class="file-icon" id="resumeIcon">📄</span>
+            <div class="file-info">
+              <span class="file-name" id="resumeCardName"></span>
+              <span class="file-meta" id="resumeCardMeta"></span>
+            </div>
+            <span class="file-check">✓</span>
+            <button type="button" class="file-remove" onclick="clearFile('resume')">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- JOB SIDE -->
+      <div class="column">
+        <label>Job Description</label>
+        <div class="dropzone" id="jobZone">
+          <textarea name="job" id="job" placeholder="Paste the job description here..."></textarea>
+          <div class="dropzone-footer">
+            <span class="drop-hint">📄 Drag &amp; drop a PDF or image here, or</span>
+            <label class="file-btn">
+              Choose File
+              <input type="file" name="job_file" id="jobFile" accept="application/pdf,image/*">
+            </label>
+          </div>
+          <div class="file-card" id="jobCard" style="display:none;">
+            <img class="file-thumb" id="jobThumb" alt="preview">
+            <span class="file-icon" id="jobIcon">📄</span>
+            <div class="file-info">
+              <span class="file-name" id="jobCardName"></span>
+              <span class="file-meta" id="jobCardMeta"></span>
+            </div>
+            <span class="file-check">✓</span>
+            <button type="button" class="file-remove" onclick="clearFile('job')">✕</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="ocr-note">Note: PDF reading is fully supported. Image reading (OCR) is coming soon.</p>
+
+    <button type="submit" onclick="showLoader()">Analyze Gap</button>
+
+    <div id="loader" class="loader-overlay">
+      <div class="spinner"></div>
+      <p>Analyzing... running semantic matching 🧠</p>
+    </div>
+  </form>
+
+  {% if result %}
+  <div class="results">
+    <h2>Match Score: {{ result.score }}%</h2>
+
+    <h3>✅ Keywords You Already Have</h3>
+    {% if result.matched %}
+      <ul class="matched">
+        {% for word in result.matched %}<li>{{ word }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p>No matching keywords found.</p>
+    {% endif %}
+
+    {% if result.rescued %}
+    <div class="rescued-note">
+      <h3>🧠 Smart-Matched (found by meaning, not exact words)</h3>
+      <ul class="rescued">
+        {% for word in result.rescued %}<li>{{ word }}</li>{% endfor %}
+      </ul>
+      <p class="hint">These skills weren't an exact keyword match, but our AI detected you expressed them in different words — so they count!</p>
+    </div>
+    {% endif %}
+
+    <h3>❌ Missing Keywords to Add</h3>
+    {% if result.missing %}
+      <ul class="missing">
+        {% for word in result.missing %}<li>{{ word }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p>Great news — no gaps found!</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <script>
+    function showLoader() {
+      document.getElementById("loader").style.display = "flex";
+    }
+
+    // Turn bytes into a friendly size like "48 KB".
+    function prettySize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    // Show the confirmation card for a chosen file.
+    function showFileCard(side, file) {
+      const card = document.getElementById(side + "Card");
+      const thumb = document.getElementById(side + "Thumb");
+      const icon = document.getElementById(side + "Icon");
+      document.getElementById(side + "CardName").textContent = file.name;
+      document.getElementById(side + "CardMeta").textContent = prettySize(file.size);
+
+      // If it's an image, show a real thumbnail (free in the browser).
+      if (file.type.startsWith("image/")) {
+        thumb.src = URL.createObjectURL(file);
+        thumb.style.display = "block";
+        icon.style.display = "none";
+      } else {
+        // Otherwise (PDF), show the document icon.
+        thumb.style.display = "none";
+        icon.style.display = "block";
+      }
+      card.style.display = "flex";
+    }
+
+    // Remove a chosen file and hide the card.
+    function clearFile(side) {
+      document.getElementById(side + "File").value = "";
+      document.getElementById(side + "Card").style.display = "none";
+    }
+
+    function wireZone(side) {
+      const zone = document.getElementById(side + "Zone");
+      const input = document.getElementById(side + "File");
+
+      input.addEventListener("change", () => {
+        if (input.files.length) showFileCard(side, input.files[0]);
+      });
+
+      ["dragenter", "dragover"].forEach(evt =>
+        zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.add("dragging"); })
+      );
+      ["dragleave", "drop"].forEach(evt =>
+        zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.remove("dragging"); })
+      );
+      zone.addEventListener("drop", e => {
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          showFileCard(side, e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    wireZone("resume");
+    wireZone("job");
+  </script>
+</body>
+</html>
