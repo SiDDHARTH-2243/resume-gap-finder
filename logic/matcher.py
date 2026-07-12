@@ -1,6 +1,7 @@
 # logic/matcher.py
 # JOB: Find the TRUE gap — exact matching first, then semantic rescue.
 
+import re
 from logic.extractor import extract_keywords
 from logic.semantic import best_similarity
 
@@ -12,15 +13,35 @@ SEMANTIC_THRESHOLD = 0.40
 def find_gap(resume_text, job_text):
     """
     Returns a dict describing the keyword gap, using a two-layer approach:
-    1. Exact keyword matching (fast, precise)
+    1. Exact Regex matching with strict word boundaries
     2. Semantic rescue for skills phrased differently (smart)
     """
-    resume_keywords = extract_keywords(resume_text)
     job_keywords = extract_keywords(job_text)
 
-    # Layer 1: exact matching, just like before.
-    matched = job_keywords & resume_keywords
-    exact_missing = job_keywords - resume_keywords
+    # FIX 1: THE ZERO-DIVISION GUARD
+    # If the Job Description has 0 measurable tech skills, abort immediately.
+    if not job_keywords or len(job_keywords) == 0:
+        return {
+            "score": 0,
+            "matched": [],
+            "missing": [],
+            "rescued": [],
+            "error": "No measurable technical skills detected in the Job Description."
+        }
+
+    # FIX 2: STRICT REGEX BOUNDARIES
+    # Bypass `extract_keywords(resume_text)` to prevent substring false positives.
+    matched = set()
+    exact_missing = set()
+
+    for keyword in job_keywords:
+        # \b ensures we only match exact standalone words. re.IGNORECASE handles caps.
+        pattern = r'\b' + re.escape(keyword) + r'\b'
+        
+        if re.search(pattern, resume_text, re.IGNORECASE):
+            matched.add(keyword)
+        else:
+            exact_missing.add(keyword)
 
     # Layer 2: give each "missing" skill a second chance via meaning.
     truly_missing = set()
@@ -36,10 +57,8 @@ def find_gap(resume_text, job_text):
     # Rescued skills count as matches for the score.
     all_matched = matched | rescued
 
-    if len(job_keywords) > 0:
-        score = round(len(all_matched) / len(job_keywords) * 100)
-    else:
-        score = 0
+    # Calculate final score safely
+    score = round(len(all_matched) / len(job_keywords) * 100)
 
     return {
         "score": score,
