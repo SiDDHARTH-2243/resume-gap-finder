@@ -77,38 +77,47 @@
 
   {% if result %}
   <div class="results">
-    <h2>Match Score: {{ result.score }}%</h2>
-
-    <h3>✅ Keywords You Already Have</h3>
-    {% if result.matched %}
-      <ul class="matched">
-        {% for word in result.matched %}<li>{{ word }}</li>{% endfor %}
-      </ul>
+    
+    {% if result.error %}
+      <div style="background-color: #fee2e2; border: 1px solid #f87171; color: #991b1b; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0;">⚠️ Analysis Halted</h3>
+        <p style="margin-bottom: 0;">{{ result.error }}</p>
+      </div>
+    
     {% else %}
-      <p>No matching keywords found.</p>
-    {% endif %}
+      <h2>Match Score: {{ result.score }}%</h2>
 
-    {% if result.rescued %}
-    <div class="rescued-note">
-      <h3>🧠 Smart-Matched (found by meaning, not exact words)</h3>
-      <ul class="rescued">
-        {% for word in result.rescued %}<li>{{ word }}</li>{% endfor %}
-      </ul>
-      <p class="hint">These skills weren't an exact keyword match, but our AI detected you expressed them in different words — so they count!</p>
-    </div>
-    {% endif %}
+      <h3>✅ Keywords You Already Have</h3>
+      {% if result.matched %}
+        <ul class="matched">
+          {% for word in result.matched %}<li>{{ word }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p>No matching keywords found.</p>
+      {% endif %}
 
-    <h3>❌ Missing Keywords to Add</h3>
-    {% if result.missing %}
-      <ul class="missing">
-        {% for word in result.missing %}<li>{{ word }}</li>{% endfor %}
-      </ul>
-    {% else %}
-      <p>Great news — no gaps found!</p>
-    {% endif %}
-  </div>
+      {% if result.rescued %}
+      <div class="rescued-note">
+        <h3>🧠 Smart-Matched (found by meaning, not exact words)</h3>
+        <ul class="rescued">
+          {% for word in result.rescued %}<li>{{ word }}</li>{% endfor %}
+        </ul>
+        <p class="hint">These skills weren't an exact keyword match, but our AI detected you expressed them in different words — so they count!</p>
+      </div>
+      {% endif %}
+
+      <h3>❌ Missing Keywords to Add</h3>
+      {% if result.missing %}
+        <ul class="missing">
+          {% for word in result.missing %}<li>{{ word }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <p>Great news — no gaps found!</p>
+      {% endif %}
+
+    {% endif %} </div>
   {% endif %}
-
+  
   <script>
     function showLoader() {
       document.getElementById("loader").style.display = "flex";
